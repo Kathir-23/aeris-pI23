@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AERIS | Smart City Pollution Intelligence — Team PI010</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="./aeris_data.js"></script>
+  <style>
+    :root {
+      --navy: #142B47;
+      --navy2: #1F4068;
+      --teal: #0097B2;
+      --gold: #D69E2E;
+      --bg: #F3F6FA;
+      --card: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text);
+      display: flex; min-height: 100vh;
+    }
+    /* Sidebar */
+    aside {
+      width: 270px; background: #FFFFFF; border-right: 1px solid var(--border);
+      padding: 22px 16px; display: flex; flex-direction: column; gap: 12px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; flex-shrink: 0;
+    }
+    .brand { font-size: 1.35rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+    .subbrand { font-size: 0.78rem; color: var(--muted); margin-top: 2px; margin-bottom: 10px; }
+    .nav-btn {
+      width: 100%; text-align: left; padding: 11px 13px; border-radius: 10px;
+      border: 1px solid var(--border); background: #F8FAFC; color: var(--text);
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .nav-btn:hover { background: #EEF2FF; border-color: #94A3B8; }
+    .nav-btn.active {
+      background: linear-gradient(120deg, var(--navy), var(--navy2));
+      color: #FFFFFF; border-color: var(--navy); box-shadow: 0 4px 10px rgba(20,43,71,0.18);
+    }
+    .side-info {
+      background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px;
+      padding: 12px; font-size: 0.8rem; color: #1E3A8A; line-height: 1.5; margin-top: 6px;
+    }
+    /* Main */
+    main { flex: 1; padding: 22px 26px; max-width: 1400px; width: 100%; }
+    .banner {
+      background: linear-gradient(120deg, #142B47 0%, #1F4068 65%, #2B5B84 100%);
+      color: #FFF; padding: 20px 24px; border-radius: 14px;
+      border-left: 6px solid var(--gold); margin-bottom: 18px;
+    }
+    .banner h1 { font-size: 1.55rem; margin-bottom: 5px; }
+    .banner p { font-size: 0.9rem; color: #DCE6F5; }
+    .module-view { display: none; }
+    .module-view.active { display: block; }
+    /* Grids & Cards */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 16px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; box-shadow: 0 2px 6px rgba(15,23,42,0.04);
+    }
+    .kpi-lbl { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .kpi-val { font-size: 1.65rem; font-weight: 800; color: var(--navy); margin: 4px 0; }
+    .kpi-sub { font-size: 0.8rem; color: #059669; font-weight: 600; }
+    .kpi-sub.bad { color: #DC2626; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; box-shadow: 0 2px 6px rgba(15,23,42,0.04); margin-bottom: 16px;
+    }
+    .panel h3 { font-size: 1.02rem; color: var(--navy); margin-bottom: 10px; }
+    /* Sensor Cards */
+    .sensor-card {
+      background: #FFF; border: 1px solid var(--border); border-top: 4px solid var(--navy2);
+      border-radius: 12px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(15,23,42,0.05);
+    }
+    .s-title { font-size: 0.76rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.4px; }
+    .s-val { font-size: 1.7rem; font-weight: 800; color: #0F172A; margin: 4px 0 6px 0; }
+    .s-unit { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; }
+    .s-pin { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+    /* Status & Verdict */
+    .verdict {
+      background: #F4F7FB; border-left: 5px solid var(--navy2); padding: 12px 15px;
+      border-radius: 8px; font-size: 0.88rem; line-height: 1.5; margin-bottom: 14px;
+    }
+    .live-banner {
+      padding: 13px 18px; border-radius: 10px; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 0.92rem;
+    }
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; border-bottom: 2px solid var(--border); margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 9px 15px; border: none; background: transparent; cursor: pointer;
+      font-size: 0.9rem; font-weight: 700; color: var(--muted);
+      border-bottom: 3px solid transparent; margin-bottom: -2px;
+    }
+    .tab-btn.active { color: var(--navy); border-bottom-color: #DC2626; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    /* Controls */
+    .ctrl-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+    .btn {
+      padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
+      background: #FFF; font-weight: 700; font-size: 0.86rem; cursor: pointer;
+    }
+    .btn-primary { background: #DC2626; color: #FFF; border-color: #DC2626; }
+    .btn-primary:hover { background: #B91C1C; }
+    .btn-teal { background: var(--teal); color: #FFF; border-color: var(--teal); }
+    select, input[type="range"] { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.88rem; }
+    .toggle-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+    /* Tables */
+    .tbl-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th { background: #F1F5F9; color: var(--navy); padding: 9px 10px; text-align: left; position: sticky; top: 0; border-bottom: 1px solid var(--border); }
+    td { padding: 8px 10px; border-bottom: 1px solid #F1F5F9; }
+    tr:hover td { background: #F8FAFC; }
+    .chart-box { position: relative; height: 260px; width: 100%; }
+    .chart-box-sm { position: relative; height: 205px; width: 100%; }
+    /* Sliders */
+    .slider-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .slider-card label { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+    .slider-card input[type="range"] { width: 100%; padding: 0; }
+    /* Mobile responsive */
+    @media (max-width: 960px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; }
+      .nav-btn { width: auto; flex: 1; text-align: center; font-size: 0.82rem; padding: 9px 8px; }
+      .side-info { display: none; }
+      .grid-4, .grid-5, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      main { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <div class="brand">🌬️ AERIS Platform</div>
+      <div class="subbrand">Team PI010 · MCC Data Science · πthon '26</div>
+    </div>
+    <button class="nav-btn active" onclick="switchModule('m3', this)">📡 3. ESP32 IoT Node (Live)</button>
+    <button class="nav-btn" onclick="switchModule('m2', this)">🌐 2. Delhi Live API</button>
+    <button class="nav-btn" onclick="switchModule('m1', this)">📊 1. Historical Dataset</button>
+    <div id="sideInfo" class="side-info"></div>
+  </aside>
+
+  <main>
+    <!-- ==================== MODULE 3: LIVE ESP32 + SUPABASE (DEFAULT LIVE VIEW!) ==================== -->
+    <section id="m3" class="module-view active">
+      <div class="banner">
+        <h1>📡 Module 3: ESP32 6-Sensor Live IoT Dashboard &amp; Cloud Analytics</h1>
+        <p>Real-time Supabase stream displaying all 6 calibrated hardware sensors (MQ-135, MQ-2, MQ-7, Rain, UV, DHT22) + 12-hour IST analytics</p>
+      </div>
+
+      <div class="ctrl-bar">
+        <button class="btn btn-primary" onclick="loadESP32()">🔄 Refresh Now</button>
+        <label class="toggle-lbl">
+          <input type="checkbox" id="autoRefreshChk" checked onchange="toggleAutoRefresh()" />
+          🔴 Live Auto-Refresh (Every 5s)
+        </label>
+        <select id="espWindow" onchange="loadESP32()">
+          <option value="50">Latest 50 Packets</option>
+          <option value="100" selected>Latest 100 Packets</option>
+          <option value="250">Latest 250 Packets</option>
+          <option value="500">Latest 500 Packets</option>
+        </select>
+        <button class="btn" onclick="downloadESP32CSV()">⬇️ Download Live CSV</button>
+        <span id="espStatusMsg" style="font-size:0.82rem;color:var(--muted);">Connecting to Supabase...</span>
+      </div>
+
+      <div id="espBanner"></div>
+      <div id="espCardsRow1" class="grid-4"></div>
+      <div id="espCardsRow2" class="grid-4"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('m3','m3t1',this)">📈 All-Sensor Live Telemetry (7 Charts)</button>
+        <button class="tab-btn" onclick="switchTab('m3','m3t2',this)">🚨 Spike Alerts &amp; Full Supabase Feed</button>
+        <button class="tab-btn" onclick="switchTab('m3','m3t3',this)">🧪 Live Sensor Descriptive Statistics</button>
+      </div>
+
+      <div id="m3t1" class="tab-pane active">
+        <div class="grid-2">
+          <div class="panel"><h3>🌬️ Local AQI Index (0–500)</h3><div class="chart-box-sm"><canvas id="cEspIdx"></canvas></div></div>
+          <div class="panel"><h3>🧪 MQ-135 Air Quality Gas (ppm)</h3><div class="chart-box-sm"><canvas id="cEsp135"></canvas></div></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel"><h3>💨 MQ-2 Smoke / CH4 (ppm)</h3><div class="chart-box-sm"><canvas id="cEsp2"></canvas></div></div>
+          <div class="panel"><h3>⚠️ MQ-7 Carbon Monoxide (ppm)</h3><div class="chart-box-sm"><canvas id="cEsp7"></canvas></div></div>
+        </div>
+        <div class="grid-3">
+          <div class="panel"><h3>🌡️ DHT22 Temperature (°C)</h3><div class="chart-box-sm"><canvas id="cEspTemp"></canvas></div></div>
+          <div class="panel"><h3>💧 DHT22 Humidity (% RH)</h3><div class="chart-box-sm"><canvas id="cEspHum"></canvas></div></div>
+          <div class="panel"><h3>☀️ GUVA-S12SD UV Index</h3><div class="chart-box-sm"><canvas id="cEspUv"></canvas></div></div>
+        </div>
+      </div>
+
+      <div id="m3t2" class="tab-pane">
+        <div class="panel">
+          <h3>🚨 Active Threshold Spike / Event Alerts</h3>
+          <div id="espSpikesSummary" style="margin-bottom:10px;font-size:0.88rem;"></div>
+          <div class="tbl-wrap" id="espSpikesTable"></div>
+        </div>
+        <div class="panel">
+          <h3>📋 Full Live Supabase Feed (Newest First · IST)</h3>
+          <div class="tbl-wrap" id="espFullTable"></div>
+        </div>
+      </div>
+
+      <div id="m3t3" class="tab-pane">
+        <div class="panel">
+          <h3>Live Stream Summary Statistics (Current Window)</h3>
+          <div class="tbl-wrap" id="espStatsTable"></div>
+        </div>
+        <div class="verdict">
+          <b>Scientific Measurement Integrity:</b> Low-cost <code>MQ-135</code>, <code>MQ-2</code>, and <code>MQ-7</code> sensors track hyperlocal gas/smoke responses and are strictly separated from official regulatory CPCB AQI. Verified ESP32 conflict-free ADC1 pins: <code>MQ-135 D34 · MQ-2 D35 · MQ-7 D32 · Rain D33 · UV VP/36 · DHT22 D4 · SH1106 OLED D21/D22</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 2: DELHI LIVE API (OPEN-METEO) ==================== -->
+    <section id="m2" class="module-view">
+      <div class="banner">
+        <h1>🌐 Module 2: Delhi Live Air Quality &amp; Weather API</h1>
+        <p>Real-time Open-Meteo data stream for New Delhi (28.61°N, 77.21°E) · 12 live air &amp; weather metrics + 192 hourly records + Supabase logging</p>
+      </div>
+      <div class="ctrl-bar">
+        <button class="btn btn-primary" onclick="fetchDelhiLive()">🔄 Fetch Live Delhi Now</button>
+        <button class="btn btn-teal" onclick="saveDelhiToSupabase()">☁️ Save Live Snapshot to Supabase</button>
+        <span id="delhiStatusMsg" style="font-size:0.84rem;color:var(--muted);">Loading Delhi data...</span>
+      </div>
+      <div id="delhiKPIs" class="grid-5"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('m2','m2t1',this)">📈 7-Day Hourly Trend &amp; Diurnal Cycle</button>
+        <button class="tab-btn" onclick="switchTab('m2','m2t2',this)">🧪 Delhi Statistical Analysis &amp; Spikes</button>
+      </div>
+
+      <div id="m2t1" class="tab-pane active">
+        <div class="panel">
+          <h3>Delhi Live Hourly PM2.5 &amp; PM10 (192 Hours from Open-Meteo)</h3>
+          <div class="chart-box"><canvas id="cDelhiTrend"></canvas></div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Hourly Diurnal Cycle (12 AM – 11 PM IST)</h3>
+            <div class="chart-box-sm"><canvas id="cDelhiDiurnal"></canvas></div>
+          </div>
+          <div class="panel">
+            <h3>Hourly Spike Detection (Modified Z-Score &gt; 3.0)</h3>
+            <div id="delhiSpikesBox" class="tbl-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="m2t2" class="tab-pane">
+        <div id="delhiVerdict" class="verdict"></div>
+        <div class="panel">
+          <h3>Descriptive Statistics (Live 7-Day Hourly Delhi API Stream)</h3>
+          <div class="tbl-wrap" id="delhiStatsTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 1: HISTORICAL OFFICIAL DATASET ==================== -->
+    <section id="m1" class="module-view">
+      <div class="banner">
+        <h1>📊 Module 1: Historical Air Quality Investigation (2023–2025)</h1>
+        <p>Official PITHON'26 5-City &amp; 12-Station Audit (4,606 valid city-days) · Round 2 Category D 7-Day Block CIs · What-If Policy Simulator &amp; Health Alerts</p>
+      </div>
+      <div id="m1KPIs" class="grid-4"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('m1','m1t1',this)">🗺️ Cities &amp; 12 Monitoring Stations</button>
+        <button class="tab-btn" onclick="switchTab('m1','m1t2',this)">🧪 Round 2 Category D Proof (7-Day Block CIs)</button>
+        <button class="tab-btn" onclick="switchTab('m1','m1t3',this)">🎛️ What-If Policy Simulator &amp; Alerts</button>
+        <button class="tab-btn" onclick="switchTab('m1','m1t4',this)">📂 Inspect Custom CSV</button>
+      </div>
+
+      <div id="m1t1" class="tab-pane active">
+        <div class="grid-2">
+          <div class="panel"><h3>Cities Ranked by Median AQI (CPCB Scale)</h3><div class="chart-box"><canvas id="cCityRank"></canvas></div></div>
+          <div class="panel"><h3>All 12 Official Monitoring Stations (Round 1 Audit)</h3><div class="chart-box"><canvas id="cStations"></canvas></div></div>
+        </div>
+        <div class="verdict">
+          <b>Round 1 Key Audit Proofs:</b> Overall missingness = <b>13.86%</b> · Chennai <code>site_5618</code> had only <b>28.69%</b> valid hours (excluded &lt;70%) · Biggest intra-city gap: <b>Delhi = 48.16 µg/m³</b> (<code>site_301</code> 130.34 vs <code>site_108</code> 82.17) · Longest dirty streak (&gt;Q75): <b>Kolkata = 41 straight days</b> · 2023→2025 change: <b>Bengaluru −23.88%</b> (best) vs <b>Chennai +16.24%</b> (rising).
+        </div>
+        <div class="panel">
+          <h3>Official 12-Station Completeness &amp; Mean PM2.5 Table</h3>
+          <div class="tbl-wrap" id="m1StationTable"></div>
+        </div>
+      </div>
+
+      <div id="m1t2" class="tab-pane">
+        <div class="verdict">
+          <b>Round 2 Category D Proof (Team PI010):</b> Strong daily autocorrelation (<b>r₁ = 0.46–0.93</b>) means standard IID bootstrap understates uncertainty. Our non-circular <b>7-day moving-block bootstrap</b> (B=1,000, seed 2026) widens 95% CIs by <b>1.86× to 2.56×</b> — with <b>Delhi expanding most (+14.19 µg/m³, ×2.56)</b>, confirmed analytically by <b>Newey–West HAC-7</b> (23.62 vs 23.30 µg/m³).
+        </div>
+        <div class="panel">
+          <h3>95% Confidence Interval Width: IID vs 7-Day Block vs 14-Day Sensitivity (µg/m³)</h3>
+          <div class="chart-box"><canvas id="cRound2CI"></canvas></div>
+        </div>
+        <div class="panel">
+          <h3>Full Category D Results Table</h3>
+          <div class="tbl-wrap" id="m1R2Table"></div>
+        </div>
+      </div>
+
+      <div id="m1t3" class="tab-pane">
+        <div class="panel">
+          <h3>🎛️ Interactive 'What-If' Emission Reduction Simulator</h3>
+          <div class="ctrl-bar" style="margin-top:8px;">
+            <label style="font-weight:700;">Target City:</label>
+            <select id="simCity" onchange="runPolicySim()"></select>
+            <label style="font-weight:700;margin-left:10px;">Citizen Profile:</label>
+            <select id="citizenProf" onchange="runPolicySim()">
+              <option>General Public</option>
+              <option>Children &amp; Seniors</option>
+              <option>Asthma / Heart Condition</option>
+              <option>Outdoor Runner</option>
+            </select>
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div class="slider-card">
+              <label><span>PM2.5 Direct Cut (%)</span><span id="vPmCut">25%</span></label>
+              <input type="range" id="sPmCut" min="0" max="60" step="5" value="25" oninput="runPolicySim()" />
+            </div>
+            <div class="slider-card">
+              <label><span>Traffic Cut (NO2 / CO %)</span><span id="vTrCut">20%</span></label>
+              <input type="range" id="sTrCut" min="0" max="60" step="5" value="20" oninput="runPolicySim()" />
+            </div>
+            <div class="slider-card">
+              <label><span>Industrial Cut (SO2 %)</span><span id="vInCut">15%</span></label>
+              <input type="range" id="sInCut" min="0" max="60" step="5" value="15" oninput="runPolicySim()" />
+            </div>
+          </div>
+          <div id="simKPIs" class="grid-4" style="margin-top:14px;"></div>
+          <div class="chart-box-sm"><canvas id="cSimCat"></canvas></div>
+          <div id="citizenAdvice" class="verdict" style="margin-top:12px;border-left-color:#DC2626;background:#FFF5F5;"></div>
+        </div>
+      </div>
+
+      <div id="m1t4" class="tab-pane">
+        <div class="panel">
+          <h3>📂 Upload Any Air-Quality CSV (Runs 100% in Your Browser)</h3>
+          <input type="file" id="csvUpload" accept=".csv" onchange="handleCSVUpload(event)" style="margin:10px 0;" />
+          <div id="csvOut"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+const SUPA_URL = "https://azqofyshwldyziddulty.supabase.co";
+const SUPA_KEY = "sb_publishable_lT-oGIgvEpgJY5Jyii_DEw_Dx7O7WwD";
+const DATA = window.AERIS_DATA;
+const CHARTS = {};
+let latestESPRows = [];
+let latestDelhiSnap = DATA.delhi_fallback;
+let autoTimer = null;
+
+function destroyChart(id) { if (CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; } }
+
+function toISTStr(iso) {
+  if (!iso) return "--";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+  }) + " IST";
+}
+function toISTShort(iso) {
+  if (!iso) return "--";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  return d.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true
+  });
+}
+function fmtHour12(h) {
+  h = Number(h) % 24;
+  if (h === 0) return "12 AM";
+  if (h < 12) return h + " AM";
+  if (h === 12) return "12 PM";
+  return (h - 12) + " PM";
+}
+function pm25ToCPCB(c) {
+  if (c == null || isNaN(c)) return NaN;
+  const bps = [[0,30,0,50],[30,60,51,100],[60,90,101,200],[90,120,201,300],[120,250,301,400],[250,500,401,500]];
+  if (c > 500) return 500;
+  for (const [blo,bhi,ilo,ihi] of bps) {
+    if (c >= blo && c <= bhi) return ((ihi - ilo) / (bhi - blo)) * (c - blo) + ilo;
+  }
+  return 0;
+}
+function aqiBucket(v) {
+  if (isNaN(v)) return "N/A";
+  if (v <= 50) return "Good";
+  if (v <= 100) return "Satisfactory";
+  if (v <= 200) return "Moderate";
+  if (v <= 300) return "Poor";
+  if (v <= 400) return "Very Poor";
+  return "Severe";
+}
+const AQI_COLORS = { Good:"#1B9E77", Satisfactory:"#66A61E", Moderate:"#E6AB02", Poor:"#E67E22", "Very Poor":"#D73027", Severe:"#7F0000" };
+const AQI_ORDER = ["Good","Satisfactory","Moderate","Poor","Very Poor","Severe"];
+
+function buildTableHTML(headers, rows) {
+  let h = "<table><thead><tr>" + headers.map(x => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
+  for (const r of rows) h += "<tr>" + r.map(c => `<td>${c ?? "--"}</td>`).join("") + "</tr>";
+  return h + "</tbody></table>";
+}
+
+function calcStats(arr) {
+  const v = arr.filter(x => x != null && !isNaN(x)).map(Number).sort((a,b) => a - b);
+  const n = v.length;
+  if (!n) return null;
+  const mean = v.reduce((s,x)=>s+x,0) / n;
+  const med = n % 2 ? v[(n-1)/2] : (v[n/2 - 1] + v[n/2]) / 2;
+  const sd = n > 1 ? Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0) / (n - 1)) : 0;
+  const q1 = v[Math.floor(0.25*(n-1))], q3 = v[Math.floor(0.75*(n-1))];
+  return { n, mean: mean.toFixed(2), med: med.toFixed(2), sd: sd.toFixed(2), iqr: (q3-q1).toFixed(2), min: v[0].toFixed(2), max: v[n-1].toFixed(2) };
+}
+
+function spearman(xs, ys) {
+  const pairs = [];
+  for (let i = 0; i < xs.length; i++) if (xs[i] != null && ys[i] != null && !isNaN(xs[i]) && !isNaN(ys[i])) pairs.push([Number(xs[i]), Number(ys[i])]);
+  const n = pairs.length;
+  if (n < 5) return NaN;
+  const rank = arr => {
+    const s = arr.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v);
+    const r = Array(arr.length);
+    for (let i=0;i<s.length;i++) r[s[i].i] = i + 1;
+    return r;
+  };
+  const rx = rank(pairs.map(p=>p[0])), ry = rank(pairs.map(p=>p[1]));
+  const mx = rx.reduce((a,b)=>a+b,0)/n, my = ry.reduce((a,b)=>a+b,0)/n;
+  let num=0, dx=0, dy=0;
+  for (let i=0;i<n;i++) { num += (rx[i]-mx)*(ry[i]-my); dx += (rx[i]-mx)**2; dy += (ry[i]-my)**2; }
+  return dx*dy > 0 ? num / Math.sqrt(dx*dy) : 0;
+}
+
+// Navigation
+function switchModule(id, btn) {
+  document.querySelectorAll(".module-view").forEach(el => el.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  const info = document.getElementById("sideInfo");
+  if (id === "m3") {
+    info.innerHTML = "<b>Hardware Node:</b> ESP32-WROOM<br>• MQ-135 (D34) · MQ-2 (D35)<br>• MQ-7 (D32) · Rain (D33)<br>• UV (VP/36) · DHT22 (D4)<br>• 1.3\" SH1106 OLED (0x3C)";
+    loadESP32();
+  } else if (id === "m2") {
+    info.innerHTML = "<b>Live API:</b> Open-Meteo<br>• Location: New Delhi (28.61°N, 77.21°E)<br>• 100% Free, Zero API Key<br>• Current + Past 7 Days Hourly";
+    renderDelhi(latestDelhiSnap);
+  } else {
+    info.innerHTML = "<b>Dataset:</b> PITHON'26 Official<br>• 5 Indian Cities · 12 Stations<br>• 4,606 Valid City-Days (2023–2025)<br>• Category D Block Bootstrap";
+    renderModule1();
+  }
+}
+
+function switchTab(modId, paneId, btn) {
+  const sec = document.getElementById(modId);
+  sec.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  sec.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(paneId).classList.add("active");
+  btn.classList.add("active");
+}
+
+// ==================== MODULE 3: LIVE ESP32 + SUPABASE ====================
+function sensorCard(title, val, unit, badge, accent, bbg, bfg, pin) {
+  return `<div class="sensor-card" style="border-top-color:${accent}">
+    <div class="s-title">${title}</div>
+    <div class="s-val">${val} <span class="s-unit">${unit}</span></div>
+    <span class="badge" style="background:${bbg};color:${bfg}">${badge}</span>
+    <div class="s-pin">${pin}</div>
+  </div>`;
+}
+function deltaTxt(curr, prev, unit="", dec=1) {
+  if (curr == null || prev == null || isNaN(curr) || isNaN(prev)) return "Live reading";
+  const d = Number(curr) - Number(prev);
+  if (Math.abs(d) < Math.pow(10, -dec)) return "Steady vs prev";
+  return `${d >= 0 ? "+" : ""}${d.toFixed(dec)}${unit} vs prev`;
+}
+
+function lineChart(canvasId, labels, values, label, color) {
+  destroyChart(canvasId);
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  CHARTS[canvasId] = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label, data: values, borderColor: color, backgroundColor: color + "26",
+        fill: true, tension: 0.25, pointRadius: values.length > 120 ? 1 : 2.5, borderWidth: 2.2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
+        y: { beginAtZero: false, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+async function loadESP32() {
+  const lim = Number(document.getElementById("espWindow").value || 100);
+  const msgEl = document.getElementById("espStatusMsg");
+  msgEl.textContent = "Fetching live Supabase readings...";
+  try {
+    const res = await fetch(`${SUPA_URL}/rest/v1/sensor_readings?select=*&order=created_at.desc&limit=${lim}`, {
+      headers: { "apikey": SUPA_KEY }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    latestESPRows = rows.slice().reverse(); // oldest -> newest
+    msgEl.textContent = `🟢 Live Supabase Connected · ${latestESPRows.length} packets loaded`;
+    renderESP32(latestESPRows);
+  } catch (err) {
+    if (DATA.esp32_fallback && DATA.esp32_fallback.length) {
+      latestESPRows = DATA.esp32_fallback.slice().reverse();
+      msgEl.textContent = `🟡 Offline fallback (${latestESPRows.length} real captured rows) — retrying live Supabase...`;
+      renderESP32(latestESPRows);
+    } else {
+      msgEl.textContent = `⚠️ Could not reach Supabase: ${err.message}`;
+    }
+  }
+}
+
+function renderESP32(rows) {
+  if (!rows.length) {
+    document.getElementById("espBanner").innerHTML = `<div class="verdict">Waiting for ESP32 readings in Supabase...</div>`;
+    return;
+  }
+  const L = rows[rows.length - 1];
+  const P = rows.length >= 2 ? rows[rows.length - 2] : L;
+  const sig = String(L.signal_level || "NORMAL");
+  const sigUp = sig.toUpperCase();
+  const idx = Number(L.local_sensor_index), m135 = Number(L.mq135), m2 = Number(L.mq2), m7 = Number(L.mq7);
+  const temp = L.temp != null ? Number(L.temp) : NaN, hum = L.humidity != null ? Number(L.humidity) : NaN;
+  const uv = Number(L.uv), rain = Number(L.rain || 0);
+
+  let bbg="#ECFDF5", bbd="#059669", bfg="#065F46", adv="SAFE AMBIENT: All 6 hardware sensors within normal indoor/urban range.";
+  if (sigUp.includes("CRITICAL") || idx > 300) { bbg="#FEF2F2"; bbd="#DC2626"; bfg="#991B1B"; adv="CRITICAL: Ventilate immediately & check smoke/CO source!"; }
+  else if (sigUp.includes("WARNING") || idx > 200) { bbg="#FFF7ED"; bbd="#EA580C"; bfg="#9A3412"; adv="WARNING: High local pollution/stress — increase airflow."; }
+  else if (sigUp.includes("ADVISORY") || idx > 100 || rain === 1) { bbg="#FEFCE8"; bbd="#CA8A04"; bfg="#854D0E"; adv="ADVISORY: Active environmental change detected — monitor sensors."; }
+
+  document.getElementById("espBanner").innerHTML = `
+    <div class="live-banner" style="background:${bbg};border-left:6px solid ${bbd};color:${bfg};">
+      <div><b>🟢 LIVE NODE STATUS:</b> ${sig} &nbsp;|&nbsp; ${adv}</div>
+      <div style="font-weight:700;font-size:0.84rem;">Packet #${L.id} · ${toISTStr(L.created_at)}</div>
+    </div>`;
+
+  const aqiSt = idx<=50?["GOOD","#059669","#D1FAE5","#065F46"]:idx<=100?["SATISFACTORY","#16A34A","#DCFCE7","#166534"]:idx<=200?["MODERATE","#D97706","#FEF3C7","#92400E"]:idx<=300?["POOR","#EA580C","#FFEDD5","#9A3412"]:["VERY POOR/SEVERE","#DC2626","#FEE2E2","#991B1B"];
+  const m135St = m135<=680?["NORMAL AIR GAS","#059669","#D1FAE5","#065F46"]:m135<=1200?["ELEVATED GAS","#D97706","#FEF3C7","#92400E"]:["HIGH GAS ALERT","#DC2626","#FEE2E2","#991B1B"];
+  const m2St = m2<=65?["OK (AMBIENT)","#059669","#D1FAE5","#065F46"]:m2<=250?["TRACE SMOKE","#D97706","#FEF3C7","#92400E"]:m2<=600?["SMOKE ALERT","#EA580C","#FFEDD5","#9A3412"]:["DANGER: GAS LEAK","#DC2626","#FEE2E2","#991B1B"];
+  const m7St = m7<=2.5?["SAFE AMBIENT","#059669","#D1FAE5","#065F46"]:m7<=9?["TRACE CO","#D97706","#FEF3C7","#92400E"]:m7<=35?["CO ALERT","#EA580C","#FFEDD5","#9A3412"]:["HIGH/TOXIC CO","#DC2626","#FEE2E2","#991B1B"];
+
+  document.getElementById("espCardsRow1").innerHTML =
+    sensorCard("🌬️ Local AQI Index (0–500)", isNaN(idx)?"--":idx.toFixed(0), "/ 500", aqiSt[0], aqiSt[1], aqiSt[2], aqiSt[3], `MQ-135 Derived · ${deltaTxt(idx, P.local_sensor_index, "", 0)}`) +
+    sensorCard("🧪 MQ-135 Air Quality Gas", isNaN(m135)?"--":m135.toFixed(0), "ppm", m135St[0], m135St[1], m135St[2], m135St[3], `GPIO 34 (ADC1) · ${deltaTxt(m135, P.mq135, " ppm", 0)}`) +
+    sensorCard("💨 MQ-2 Smoke / CH4", isNaN(m2)?"--":m2.toFixed(0), "ppm", m2St[0], m2St[1], m2St[2], m2St[3], `GPIO 35 (ADC1) · ${deltaTxt(m2, P.mq2, " ppm", 0)}`) +
+    sensorCard("⚠️ MQ-7 Carbon Monoxide", isNaN(m7)?"--":m7.toFixed(2), "ppm", m7St[0], m7St[1], m7St[2], m7St[3], `GPIO 32 (ADC1) · ${deltaTxt(m7, P.mq7, " ppm", 2)}`);
+
+  const tSt = isNaN(temp)?["WAITING","#64748B","#F1F5F9","#334155"]:temp>=38?["HOT ALERT","#DC2626","#FEE2E2","#991B1B"]:temp>=33?["WARM","#EA580C","#FFEDD5","#9A3412"]:temp<20?["COOL","#2563EB","#DBEAFE","#1E40AF"]:["COMFORTABLE","#0284C7","#E0F2FE","#075985"];
+  const hSt = isNaN(hum)?["WAITING","#64748B","#F1F5F9","#334155"]:hum>=80?["HIGH HUMIDITY","#D97706","#FEF3C7","#92400E"]:["NORMAL HUMIDITY","#0891B2","#CFFAFE","#155E75"];
+  const uSt = uv<3?["LOW (SAFE)","#7C3AED","#EDE9FE","#5B21B6"]:uv<6?["MODERATE UV","#D97706","#FEF3C7","#92400E"]:uv<8?["HIGH UV","#EA580C","#FFEDD5","#9A3412"]:["VERY HIGH UV","#DC2626","#FEE2E2","#991B1B"];
+  const wetCnt = rows.filter(r => Number(r.rain) === 1).length;
+
+  document.getElementById("espCardsRow2").innerHTML =
+    sensorCard("🌡️ DHT22 Temperature", isNaN(temp)?"--":temp.toFixed(1), "°C", tSt[0], tSt[1], tSt[2], tSt[3], `GPIO 4 (1-Wire) · ${deltaTxt(temp, P.temp, "°C", 1)}`) +
+    sensorCard("💧 DHT22 Humidity", isNaN(hum)?"--":hum.toFixed(1), "% RH", hSt[0], hSt[1], hSt[2], hSt[3], `GPIO 4 (1-Wire) · ${deltaTxt(hum, P.humidity, "%", 1)}`) +
+    sensorCard("☀️ GUVA-S12SD UV Index", isNaN(uv)?"--":uv.toFixed(1), "UV Index", uSt[0], uSt[1], uSt[2], uSt[3], `GPIO 36 / VP · ~${(uv*25).toFixed(0)} mW/m²`) +
+    sensorCard("🌧️ Rain Drop Sensor", rain===1?"RAIN":"DRY", `Val: ${rain}`, rain===1?"🌧️ RAIN DETECTED (1)":"☀️ DRY — NO RAIN (0)", rain===1?"#2563EB":"#059669", rain===1?"#DBEAFE":"#D1FAE5", rain===1?"#1E40AF":"#065F46", `GPIO 33 (DO) · ${wetCnt}/${rows.length} wet packets`);
+
+  // 7 Individual Live Charts
+  const lbls = rows.map(r => toISTShort(r.created_at));
+  lineChart("cEspIdx", lbls, rows.map(r => r.local_sensor_index), "Local AQI", "#DC2626");
+  lineChart("cEsp135", lbls, rows.map(r => r.mq135), "MQ-135 ppm", "#EA580C");
+  lineChart("cEsp2", lbls, rows.map(r => r.mq2), "MQ-2 ppm", "#D97706");
+  lineChart("cEsp7", lbls, rows.map(r => r.mq7), "CO ppm", "#7C3AED");
+  lineChart("cEspTemp", lbls, rows.map(r => r.temp), "Temp °C", "#0284C7");
+  lineChart("cEspHum", lbls, rows.map(r => r.humidity), "Humidity %", "#0891B2");
+  lineChart("cEspUv", lbls, rows.map(r => r.uv), "UV Index", "#9333EA");
+
+  // Spike Alerts & Full Table
+  const spikes = rows.filter(r => Number(r.local_sensor_index)>100 || Number(r.mq2)>65 || Number(r.mq7)>2.5 || Number(r.uv)>=3 || Number(r.rain)===1).reverse();
+  document.getElementById("espSpikesSummary").innerHTML = spikes.length
+    ? `<span style="color:#B45309;font-weight:700;">⚠️ Detected ${spikes.length} spike/event packet(s) in current window (AQI>100, Smoke>65, CO>2.5, UV≥3, or Rain=1).</span>`
+    : `<span style="color:#059669;font-weight:700;">✅ All readings in the current window are within safe ambient thresholds!</span>`;
+  const hdrs = ["ID","Time (IST)","Local AQI","MQ-135 (ppm)","MQ-2 (ppm)","MQ-7 CO (ppm)","UV","Temp (°C)","Humidity (%)","Rain","Status"];
+  const mapRow = r => [r.id, toISTStr(r.created_at), r.local_sensor_index, r.mq135, r.mq2, r.mq7, r.uv, r.temp, r.humidity, r.rain, r.signal_level];
+  document.getElementById("espSpikesTable").innerHTML = spikes.length ? buildTableHTML(hdrs, spikes.slice(0,25).map(mapRow)) : "";
+  document.getElementById("espFullTable").innerHTML = buildTableHTML(hdrs, rows.slice().reverse().map(mapRow));
+
+  // Descriptive stats
+  const statDefs = [
+    ["Local AQI Index", "local_sensor_index"], ["MQ-135 Air Gas (ppm)", "mq135"],
+    ["MQ-2 Smoke/CH4 (ppm)", "mq2"], ["MQ-7 CO (ppm)", "mq7"],
+    ["Temperature (°C)", "temp"], ["Humidity (% RH)", "humidity"], ["UV Index", "uv"]
+  ];
+  const sRows = [];
+  for (const [nm, k] of statDefs) {
+    const st = calcStats(rows.map(r => r[k]));
+    if (st) sRows.push([nm, st.n, st.mean, st.med, st.sd, st.iqr, st.min, st.max]);
+  }
+  document.getElementById("espStatsTable").innerHTML = buildTableHTML(["Sensor Parameter","N","Mean","Median","Std Dev","IQR","Min","Max"], sRows);
+}
+
+function toggleAutoRefresh() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  if (document.getElementById("autoRefreshChk").checked) {
+    autoTimer = setInterval(() => {
+      if (document.getElementById("m3").classList.contains("active")) loadESP32();
+    }, 5000);
+  }
+}
+
+function downloadESP32CSV() {
+  if (!latestESPRows.length) return;
+  const cols = ["id","created_at","local_sensor_index","mq135","mq2","mq7","uv","temp","humidity","rain","signal_level"];
+  const lines = [cols.join(",")];
+  for (const r of latestESPRows.slice().reverse()) {
+    lines.push(cols.map(c => JSON.stringify(c === "created_at" ? toISTStr(r[c]) : (r[c] ?? ""))).join(","));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = "AERIS_ESP32_Live_Readings.csv";
+  a.click();
+}
+
+// ==================== MODULE 2: DELHI LIVE API ====================
+async function fetchDelhiLive() {
+  const msg = document.getElementById("delhiStatusMsg");
+  msg.textContent = "Fetching real-time Delhi data from Open-Meteo...";
+  try {
+    const aqUrl = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=28.6139&longitude=77.2090&current=pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ozone,uv_index&hourly=pm2_5,pm10,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,ozone,uv_index&past_days=7&forecast_days=1&timezone=Asia%2FKolkata";
+    const wxUrl = "https://api.open-meteo.com/v1/forecast?latitude=28.6139&longitude=77.2090&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain,surface_pressure&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&past_days=7&forecast_days=1&timezone=Asia%2FKolkata";
+    const [rAq, rWx] = await Promise.all([fetch(aqUrl), fetch(wxUrl)]);
+    const aq = await rAq.json(), wx = await rWx.json();
+    const curA = aq.current || {}, curW = wx.current || {}, hrA = aq.hourly || {}, hrW = wx.hourly || {};
+    const wxMap = {};
+    (hrW.time || []).forEach((t, i) => {
+      wxMap[t] = { Temp_C: hrW.temperature_2m?.[i], Humidity_Pct: hrW.relative_humidity_2m?.[i], Wind_kmh: hrW.wind_speed_10m?.[i], Rain_mm: hrW.rain?.[i] };
+    });
+    const hourly_records = (hrA.time || []).map((t, i) => ({
+      Time: t, PM25: hrA.pm2_5?.[i], "PM2.5": hrA.pm2_5?.[i], PM10: hrA.pm10?.[i],
+      NO2: hrA.nitrogen_dioxide?.[i], SO2: hrA.sulphur_dioxide?.[i],
+      CO_mgm3: hrA.carbon_monoxide?.[i] != null ? Number((hrA.carbon_monoxide[i]/1000).toFixed(3)) : null,
+      O3: hrA.ozone?.[i], UV_Index: hrA.uv_index?.[i], ...(wxMap[t] || {})
+    }));
+    latestDelhiSnap = {
+      city: "Delhi", fetched_at: toISTStr(new Date().toISOString()),
+      pm25: curA.pm2_5, pm10: curA.pm10, no2: curA.nitrogen_dioxide, so2: curA.sulphur_dioxide,
+      co_mgm3: curA.carbon_monoxide != null ? Number((curA.carbon_monoxide/1000).toFixed(3)) : null,
+      o3: curA.ozone, uv_index: curA.uv_index, temp_c: curW.temperature_2m, humidity_pct: curW.relative_humidity_2m,
+      wind_kmh: curW.wind_speed_10m, rain_mm: curW.rain, hourly_records
+    };
+    msg.textContent = `🟢 Live Delhi API fetched at ${latestDelhiSnap.fetched_at} (${hourly_records.length} hours)`;
+    renderDelhi(latestDelhiSnap);
+  } catch (e) {
+    msg.textContent = `Showing cached Delhi snapshot (live error: ${e.message})`;
+    renderDelhi(latestDelhiSnap);
+  }
+}
+
+async function saveDelhiToSupabase() {
+  const s = latestDelhiSnap;
+  if (!s) return;
+  try {
+    const r = await fetch(`${SUPA_URL}/rest/v1/chennai_api_logs`, {
+      method: "POST",
+      headers: { "apikey": SUPA_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" },
+      body: JSON.stringify({
+        city: "Delhi", pm25: s.pm25, pm10: s.pm10, no2: s.no2, so2: s.so2, co_mgm3: s.co_mgm3,
+        o3: s.o3, uv_index: s.uv_index, temp_c: s.temp_c, humidity_pct: s.humidity_pct,
+        wind_kmh: s.wind_kmh, rain_mm: s.rain_mm, source: "Open-Meteo Live API (Vercel Web)"
+      })
+    });
+    document.getElementById("delhiStatusMsg").textContent = r.ok ? "✅ Saved live Delhi snapshot to Supabase Cloud!" : `⚠️ Supabase HTTP ${r.status}`;
+  } catch (e) {
+    document.getElementById("delhiStatusMsg").textContent = `⚠️ Sync error: ${e.message}`;
+  }
+}
+
+function renderDelhi(snap) {
+  if (!snap) return;
+  const sub = pm25ToCPCB(snap.pm25);
+  document.getElementById("delhiKPIs").innerHTML =
+    `<div class="kpi"><div class="kpi-lbl">Live Delhi PM2.5</div><div class="kpi-val">${snap.pm25?.toFixed(1) ?? "--"} µg/m³</div><div class="kpi-sub ${sub>200?'bad':''}">Sub-index ~${Math.round(sub)} (${aqiBucket(sub)})</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Live Delhi PM10</div><div class="kpi-val">${snap.pm10?.toFixed(1) ?? "--"} µg/m³</div><div class="kpi-sub">NO2: ${snap.no2?.toFixed(1)??"--"} · SO2: ${snap.so2?.toFixed(1)??"--"}</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Live Temperature</div><div class="kpi-val">${snap.temp_c?.toFixed(1) ?? "--"} °C</div><div class="kpi-sub">Humidity: ${snap.humidity_pct?.toFixed(0)??"--"}%</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Live Wind &amp; Rain</div><div class="kpi-val">${snap.wind_kmh?.toFixed(1) ?? "--"} km/h</div><div class="kpi-sub">Rain: ${snap.rain_mm?.toFixed(1)??"0.0"} mm</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Live UV &amp; Ozone</div><div class="kpi-val">UV ${snap.uv_index?.toFixed(1) ?? "--"}</div><div class="kpi-sub">O3: ${snap.o3?.toFixed(1)??"--"} · CO: ${snap.co_mgm3??"--"}</div></div>`;
+
+  const hrs = snap.hourly_records || [];
+  if (!hrs.length) return;
+  const pm25Arr = hrs.map(r => r["PM2.5"] ?? r.PM25);
+  const pm10Arr = hrs.map(r => r.PM10);
+  const tLbls = hrs.map(r => r.Time.slice(5, 16).replace("T", " "));
+
+  destroyChart("cDelhiTrend");
+  CHARTS["cDelhiTrend"] = new Chart(document.getElementById("cDelhiTrend"), {
+    type: "line",
+    data: {
+      labels: tLbls,
+      datasets: [
+        { label: "PM2.5 (µg/m³)", data: pm25Arr, borderColor: "#D73027", tension: 0.25, pointRadius: 0, borderWidth: 2.3 },
+        { label: "PM10 (µg/m³)", data: pm10Arr, borderColor: "#2B83BA", tension: 0.25, pointRadius: 0, borderWidth: 2.0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 8 } } } }
+  });
+
+  // Diurnal 24h medians
+  const byHr = Array.from({length: 24}, () => []);
+  hrs.forEach(r => { const h = Number(r.Time.slice(11, 13)); const v = r["PM2.5"] ?? r.PM25; if (!isNaN(h) && v != null) byHr[h].push(Number(v)); });
+  const diurnMed = byHr.map(a => { if (!a.length) return 0; const s=a.slice().sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; });
+  const worstH = diurnMed.indexOf(Math.max(...diurnMed)), bestH = diurnMed.indexOf(Math.min(...diurnMed));
+
+  destroyChart("cDelhiDiurnal");
+  CHARTS["cDelhiDiurnal"] = new Chart(document.getElementById("cDelhiDiurnal"), {
+    type: "bar",
+    data: { labels: Array.from({length:24}, (_,i)=>fmtHour12(i)), datasets: [{ label: "Median PM2.5 (µg/m³)", data: diurnMed, backgroundColor: "#1F4068", borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+
+  // Modified Z-Score spikes
+  const valid = pm25Arr.filter(x => x != null && !isNaN(x)).map(Number);
+  const sV = valid.slice().sort((a,b)=>a-b);
+  const med = sV[Math.floor(sV.length/2)];
+  const mad = valid.map(x => Math.abs(x - med)).sort((a,b)=>a-b)[Math.floor(valid.length/2)] || 1;
+  const spks = [];
+  hrs.forEach(r => {
+    const v = r["PM2.5"] ?? r.PM25;
+    if (v != null) {
+      const mz = 0.6745 * (v - med) / mad;
+      if (mz > 3.0) spks.push([r.Time.replace("T"," "), Number(v).toFixed(1), r.PM10?.toFixed(1), r.Wind_kmh?.toFixed(1), mz.toFixed(2)]);
+    }
+  });
+  document.getElementById("delhiSpikesBox").innerHTML = spks.length
+    ? buildTableHTML(["Time","PM2.5","PM10","Wind (km/h)","Mod Z"], spks.slice(0,12))
+    : `<div style="padding:14px;color:#059669;font-weight:700;">✅ No extreme outlier spikes (Modified Z &gt; 3.0) in Delhi's 7-day window!</div>`;
+
+  // Spearman Wind & Humidity
+  const rhoW = spearman(pm25Arr, hrs.map(r => r.Wind_kmh));
+  const rhoH = spearman(pm25Arr, hrs.map(r => r.Humidity_Pct));
+  document.getElementById("delhiVerdict").innerHTML =
+    `<b>Key Statistical Findings (Live Delhi API · 192 Hours):</b><br>` +
+    `• <b>Worst Hour in Delhi:</b> <b>${fmtHour12(worstH)} IST</b> (Median ${diurnMed[worstH].toFixed(1)} µg/m³) &nbsp;|&nbsp; <b>Cleanest Hour:</b> <b>${fmtHour12(bestH)} IST</b> (${diurnMed[bestH].toFixed(1)} µg/m³)<br>` +
+    `• <b>Wind Dispersion (PM2.5 vs Wind Speed):</b> Spearman ρ = <b>${rhoW >= 0 ? "+" : ""}${rhoW.toFixed(2)}</b> &nbsp;|&nbsp; <b>Humidity Link (PM2.5 vs RH%):</b> Spearman ρ = <b>${rhoH >= 0 ? "+" : ""}${rhoH.toFixed(2)}</b>`;
+
+  const dCols = [["PM2.5","PM2.5"],["PM10","PM10"],["NO2","NO2"],["SO2","SO2"],["CO (mg/m³)","CO_mgm3"],["Ozone O3","O3"],["UV Index","UV_Index"],["Temp (°C)","Temp_C"],["Humidity (%)","Humidity_Pct"],["Wind (km/h)","Wind_kmh"]];
+  const dRows = dCols.map(([lbl,k]) => { const st = calcStats(hrs.map(r => k==="PM2.5"?(r["PM2.5"]??r.PM25):r[k])); return st ? [lbl,st.n,st.mean,st.med,st.sd,st.iqr,st.min,st.max] : null; }).filter(Boolean);
+  document.getElementById("delhiStatsTable").innerHTML = buildTableHTML(["Parameter","N","Mean","Median","Std Dev","IQR","Min","Max"], dRows);
+}
+
+// ==================== MODULE 1: HISTORICAL DATASET ====================
+let m1Rendered = false;
+function renderModule1() {
+  if (m1Rendered) return;
+  m1Rendered = true;
+  const C = DATA.cities;
+  const totalDays = C.reduce((s,c)=>s+c.Days, 0);
+  const unsafeAll = (C.reduce((s,c)=>s + c.Days*c.Unsafe_Pct/100, 0) / totalDays * 100).toFixed(1);
+  document.getElementById("m1KPIs").innerHTML =
+    `<div class="kpi"><div class="kpi-lbl">Valid City-Days</div><div class="kpi-val">${totalDays.toLocaleString()}</div><div class="kpi-sub">5 Cities · 11 Eligible Stations</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Most Polluted City</div><div class="kpi-val">${C[0].City}</div><div class="kpi-sub bad">Median AQI ${C[0].Median_AQI} (${C[0].Category})</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Cleanest City</div><div class="kpi-val">${C[C.length-1].City}</div><div class="kpi-sub">Median AQI ${C[C.length-1].Median_AQI} (${C[C.length-1].Category})</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Unsafe Days (&gt;200)</div><div class="kpi-val">${unsafeAll}%</div><div class="kpi-sub bad">Driven mainly by Delhi winter smog</div></div>`;
+
+  // City Rank Chart
+  destroyChart("cCityRank");
+  CHARTS["cCityRank"] = new Chart(document.getElementById("cCityRank"), {
+    type: "bar",
+    data: { labels: C.map(c=>c.City), datasets: [{ label: "Median AQI", data: C.map(c=>c.Median_AQI), backgroundColor: C.map(c=>AQI_COLORS[c.Category]||"#1F4068"), borderRadius: 5 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+
+  // 12 Stations Chart
+  const S = DATA.stations.slice().sort((a,b)=>b.Mean_PM25 - a.Mean_PM25);
+  destroyChart("cStations");
+  CHARTS["cStations"] = new Chart(document.getElementById("cStations"), {
+    type: "bar",
+    data: {
+      labels: S.map(s=>`${s.City} · ${s.Station_ID}`),
+      datasets: [{ label: "Mean PM2.5 (µg/m³)", data: S.map(s=>s.Mean_PM25), backgroundColor: S.map(s=>s.Status.includes("Excluded")?"#DC2626":"#1F4068"), borderRadius: 4 }]
+    },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+  document.getElementById("m1StationTable").innerHTML = buildTableHTML(
+    ["City","Station ID","Valid Coverage %","3-Yr Mean PM2.5","Status"],
+    S.map(s => [s.City, s.Station_ID, s.Valid_Coverage_Pct+"%", s.Mean_PM25, s.Status])
+  );
+
+  // Round 2 Category D Chart & Table
+  const R2 = DATA.round2.slice().sort((a,b)=>b.Block7_Width - a.Block7_Width);
+  destroyChart("cRound2CI");
+  CHARTS["cRound2CI"] = new Chart(document.getElementById("cRound2CI"), {
+    type: "bar",
+    data: {
+      labels: R2.map(r=>r.City),
+      datasets: [
+        { label: "1. IID Bootstrap", data: R2.map(r=>r.IID_Width), backgroundColor: "#2B83BA", borderRadius: 4 },
+        { label: "2. 7-Day Block Bootstrap", data: R2.map(r=>r.Block7_Width), backgroundColor: "#D73027", borderRadius: 4 },
+        { label: "3. 14-Day Block Sensitivity", data: R2.map(r=>r.Block14_Width), backgroundColor: "#7570B3", borderRadius: 4 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+  document.getElementById("m1R2Table").innerHTML = buildTableHTML(
+    ["City","N Days","Mean PM2.5","IID 95% CI","IID Width","7-Day Block CI","7-Day Width","Multiplier","Lag-1 r₁","NW HAC-7 Width"],
+    R2.map(r => [r.City, r.N_Days, r.Mean_PM25, `[${r.IID_Low}, ${r.IID_High}]`, r.IID_Width, `[${r.Block7_Low}, ${r.Block7_High}]`, r.Block7_Width, `×${r.Width_Ratio_7_vs_IID}`, r.Lag1_ACF, r.NW_HAC7_Width])
+  );
+
+  // Policy Simulator City dropdown
+  const sel = document.getElementById("simCity");
+  sel.innerHTML = C.map(c => `<option value="${c.City}">${c.City}</option>`).join("");
+  runPolicySim();
+}
+
+function runPolicySim() {
+  const cname = document.getElementById("simCity").value || "Delhi";
+  const prof = document.getElementById("citizenProf").value;
+  const pmCut = Number(document.getElementById("sPmCut").value);
+  const trCut = Number(document.getElementById("sTrCut").value);
+  const inCut = Number(document.getElementById("sInCut").value);
+  document.getElementById("vPmCut").textContent = pmCut + "%";
+  document.getElementById("vTrCut").textContent = trCut + "%";
+  document.getElementById("vInCut").textContent = inCut + "%";
+
+  const cityObj = DATA.cities.find(c => c.City === cname) || DATA.cities[0];
+  const factor = Math.max(0.25, (1 - pmCut/100) * (1 - 0.18*trCut/100) * (1 - 0.10*inCut/100));
+  const baseAQIs = cityObj.PM25_Vals.map(pm25ToCPCB);
+  const simAQIs = cityObj.PM25_Vals.map(v => pm25ToCPCB(v * factor));
+  const med = a => { const s = a.slice().sort((x,y)=>x-y); return s[Math.floor(s.length/2)]; };
+  const bm = med(baseAQIs), sm = med(simAQIs);
+  const uBase = 365 * baseAQIs.filter(v=>v>200).length / baseAQIs.length;
+  const uSim = 365 * simAQIs.filter(v=>v>200).length / simAQIs.length;
+  const svBase = 365 * baseAQIs.filter(v=>v>400).length / baseAQIs.length;
+  const svSim = 365 * simAQIs.filter(v=>v>400).length / simAQIs.length;
+
+  document.getElementById("simKPIs").innerHTML =
+    `<div class="kpi"><div class="kpi-lbl">Current Median AQI</div><div class="kpi-val">${bm.toFixed(1)}</div><div class="kpi-sub">${aqiBucket(bm)}</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">After Policy Action</div><div class="kpi-val">${sm.toFixed(1)}</div><div class="kpi-sub">${(sm-bm).toFixed(1)} pts (${aqiBucket(sm)})</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Unsafe Days Saved / Yr</div><div class="kpi-val">${Math.max(0, Math.round(uBase-uSim))} days</div><div class="kpi-sub">${Math.round(uBase)} → ${Math.round(uSim)} days/yr</div></div>` +
+    `<div class="kpi"><div class="kpi-lbl">Severe Days Eliminated</div><div class="kpi-val">${Math.max(0, Math.round(svBase-svSim))} days</div><div class="kpi-sub">${Math.round(svBase)} → ${Math.round(svSim)} days/yr</div></div>`;
+
+  const pcts = arr => AQI_ORDER.map(cat => Number((100 * arr.filter(v => aqiBucket(v) === cat).length / arr.length).toFixed(1)));
+  destroyChart("cSimCat");
+  CHARTS["cSimCat"] = new Chart(document.getElementById("cSimCat"), {
+    type: "bar",
+    data: {
+      labels: AQI_ORDER,
+      datasets: [
+        { label: "1. Current (% Days)", data: pcts(baseAQIs), backgroundColor: "#D73027", borderRadius: 4 },
+        { label: "2. After Policy (% Days)", data: pcts(simAQIs), backgroundColor: "#1B9E77", borderRadius: 4 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  const msg = bm <= 100
+    ? "Generally safe outdoors; avoid peak rush-hour junctions."
+    : bm <= 200
+    ? "Limit heavy outdoor exercise during evening/winter peaks; N95 recommended for sensitive groups."
+    : "HIGH RISK: Avoid outdoor workouts during Oct–Jan smog & 9 PM peaks; wear N95 outdoors and keep indoor air filtered.";
+  document.getElementById("citizenAdvice").innerHTML = `<b>${cname} Typical AQI: ${bm.toFixed(0)} (${aqiBucket(bm)}) · Guidance for ${prof}:</b><br>${msg}`;
+}
+
+function handleCSVUpload(ev) {
+  const f = ev.target.files?.[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = String(reader.result).trim().split(/\r?\n/).slice(0, 51);
+    const hdr = lines[0].split(",");
+    const rows = lines.slice(1).map(l => l.split(","));
+    document.getElementById("csvOut").innerHTML =
+      `<p style="margin:8px 0;font-weight:700;color:#059669;">✅ Loaded ${f.name} (showing first ${rows.length} rows)</p>` +
+      `<div class="tbl-wrap">${buildTableHTML(hdr, rows)}</div>`;
+  };
+  reader.readAsText(f);
+}
+
+// Initial boot: Start directly on Live ESP32 IoT Module + kick off auto-refresh + preload Delhi live
+switchModule("m3", document.querySelector(".nav-btn.active"));
+toggleAutoRefresh();
+fetchDelhiLive();
+</script>
+</body>
+</html>
